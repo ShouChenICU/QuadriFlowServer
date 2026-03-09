@@ -11,7 +11,8 @@ import type {
   SubmitTaskResponse,
   TaskInfo,
   QueueInfo,
-  QuadriFlowParams
+  QuadriFlowParams,
+  ModelFormat
 } from '~~/shared/types/task'
 
 /** Store 内部状态类型 */
@@ -80,6 +81,11 @@ export const useTaskStore = defineStore('task', {
     outputModelUrl: (state): string | null => {
       if (!state.currentTask || state.currentTask.status !== 'completed') return null
       return `/api/tasks/${state.currentTask.id}/result`
+    },
+
+    /** 输入模型的原始格式（用于前端选择加载器） */
+    inputModelFormat: (state): ModelFormat => {
+      return state.currentTask?.originalFormat ?? state.uploadedFile?.originalFormat ?? 'obj'
     }
   },
 
@@ -100,13 +106,14 @@ export const useTaskStore = defineStore('task', {
           if (this.currentTask && taskInfo.id === this.currentTask.id) {
             this.currentTask = taskInfo
 
-            // 任务结束时停止轮询降级（如果有的话）
+            // 任务结束时停止轮询并断开 WebSocket
             if (
               taskInfo.status === 'completed' ||
               taskInfo.status === 'failed' ||
               taskInfo.status === 'cancelled'
             ) {
               this.stopPolling()
+              this.destroyWebSocket()
             }
           }
         },
@@ -226,7 +233,8 @@ export const useTaskStore = defineStore('task', {
         // 提交后立即查询一次任务状态
         await this.fetchTaskStatus(response.taskId)
 
-        // 通过 WebSocket 订阅任务更新（若可用，否则降级轮询）
+        // 提交时建立 WebSocket 连接并订阅任务更新
+        this.initWebSocket()
         this.subscribeTask(response.taskId)
       } catch (err) {
         this.errorMessage = err instanceof Error ? err.message : '任务提交失败'

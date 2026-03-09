@@ -1,17 +1,21 @@
 <!--
   app/components/ModelViewer.vue
   Three.js 3D 模型查看器组件
-  支持加载 OBJ 模型、轨道控制、线框模式切换
+  支持加载 OBJ / GLB 模型、轨道控制、线框模式切换
 -->
 <script setup lang="ts">
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import type { ModelFormat } from '~~/shared/types/task'
 
 /** 组件属性 */
 interface Props {
-  /** 模型文件 URL（OBJ 格式） */
+  /** 模型文件 URL */
   modelUrl: string | null
+  /** 模型格式（用于选择加载器） */
+  format?: ModelFormat
   /** 查看器标题 */
   title?: string
   /** 是否默认显示线框模式 */
@@ -19,6 +23,7 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
+  format: 'obj',
   title: '模型预览',
   wireframe: false
 })
@@ -91,7 +96,7 @@ function initScene(): void {
 }
 
 /**
- * 加载 OBJ 模型
+ * 加载 3D 模型（支持 OBJ 和 GLB 格式）
  * @param url - 模型文件 URL
  */
 async function loadModel(url: string): Promise<void> {
@@ -115,15 +120,32 @@ async function loadModel(url: string): Promise<void> {
   }
 
   try {
-    const loader = new OBJLoader()
-    const object = await new Promise<THREE.Group>((resolve, reject) => {
-      loader.load(
-        url,
-        (obj) => resolve(obj),
-        undefined,
-        (err) => reject(err)
-      )
-    })
+    let object: THREE.Group
+
+    if (props.format === 'glb') {
+      // 使用 GLTFLoader 加载 GLB 模型
+      const loader = new GLTFLoader()
+      const gltf = await new Promise<{ scene: THREE.Group }>((resolve, reject) => {
+        loader.load(
+          url,
+          (result) => resolve(result),
+          undefined,
+          (err) => reject(err)
+        )
+      })
+      object = gltf.scene
+    } else {
+      // 使用 OBJLoader 加载 OBJ 模型
+      const loader = new OBJLoader()
+      object = await new Promise<THREE.Group>((resolve, reject) => {
+        loader.load(
+          url,
+          (obj) => resolve(obj),
+          undefined,
+          (err) => reject(err)
+        )
+      })
+    }
 
     // 设置材质（支持线框模式切换）
     object.traverse((child) => {

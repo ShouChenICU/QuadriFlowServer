@@ -31,17 +31,22 @@ export default defineEventHandler(async (event): Promise<SubmitTaskResponse> => 
 
   const { fileId, params } = parseResult.data
 
-  // 校验上传文件是否存在
-  const inputPath = resolve(`data/uploads/${fileId}.obj`)
-  if (!existsSync(inputPath)) {
+  // 校验上传文件是否存在（OBJ 始终存在，无论原始为 OBJ 还是 GLB 转换后）
+  const objPath = resolve(`data/uploads/${fileId}.obj`)
+  if (!existsSync(objPath)) {
     throw createError({
       statusCode: 404,
       statusMessage: '上传文件不存在或已过期，请重新上传'
     })
   }
 
+  // 检测原始上传格式（GLB 上传时会同时保留 .glb 原始文件）
+  const glbPath = resolve(`data/uploads/${fileId}.glb`)
+  const originalFormat = existsSync(glbPath) ? 'glb' : 'obj'
+  const originalFileName = originalFormat === 'glb' ? `${fileId}.glb` : `${fileId}.obj`
+
   // 提交任务到队列
-  const result = taskQueue.submit(fileId, fileId + '.obj', params)
+  const result = taskQueue.submit(fileId, originalFileName, params, originalFormat)
 
   if (!result) {
     throw createError({

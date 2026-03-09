@@ -1,7 +1,7 @@
 <!--
   app/components/UploadPanel.vue
   文件上传面板组件
-  支持拖拽上传和点击选择，仅允许 .obj 格式文件
+  支持拖拽上传和点击选择，允许 .obj 和 .glb 格式文件
 -->
 <script setup lang="ts">
 const taskStore = useTaskStore()
@@ -37,11 +37,15 @@ function handleDrop(event: DragEvent): void {
   }
 }
 
+/** 允许的文件扩展名 */
+const ALLOWED_EXTENSIONS = ['.obj', '.glb']
+
 /** 执行文件上传 */
 async function uploadFile(file: File): Promise<void> {
   // 校验文件格式
-  if (!file.name.toLowerCase().endsWith('.obj')) {
-    taskStore.errorMessage = '仅支持 .obj 格式的三角网格文件'
+  const fileName = file.name.toLowerCase()
+  if (!ALLOWED_EXTENSIONS.some((ext) => fileName.endsWith(ext))) {
+    taskStore.errorMessage = '仅支持 .obj 或 .glb 格式的 3D 模型文件'
     return
   }
 
@@ -103,10 +107,10 @@ function formatSize(bytes: number): string {
         <div v-else class="flex flex-col items-center gap-3">
           <Icon name="solar:cloud-upload-line-duotone" class="h-12 w-12 text-base-content/30" />
           <div>
-            <p class="font-medium">拖拽 OBJ 文件到此处</p>
+            <p class="font-medium">拖拽 OBJ / GLB 文件到此处</p>
             <p class="text-sm text-base-content/60">或点击选择文件</p>
           </div>
-          <p class="text-xs text-base-content/40">仅支持 .obj 三角网格文件，最大 50MB</p>
+          <p class="text-xs text-base-content/40">支持 .obj 和 .glb 三角网格文件，最大 50MB</p>
         </div>
       </div>
 
@@ -114,7 +118,7 @@ function formatSize(bytes: number): string {
       <input
         ref="fileInputRef"
         type="file"
-        accept=".obj"
+        accept=".obj,.glb"
         class="hidden"
         @change="handleFileChange"
       />

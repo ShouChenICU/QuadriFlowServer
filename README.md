@@ -1,11 +1,14 @@
 # QuadriFlow Server
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![GitHub](https://img.shields.io/badge/GitHub-ShouChenICU%2FQuadriFlowServer-181717?logo=github)](https://github.com/ShouChenICU/QuadriFlowServer)
+
 将 [QuadriFlow](https://github.com/hjwdzh/QuadriFlow)（三角网格四边形化工具）封装为带前后端的 Web 应用。  
-上传 OBJ 三角网格模型，一键转换为高质量四边形网格，支持实时 3D 预览。
+上传 OBJ / GLB 三角网格模型，一键转换为高质量四边形网格，支持实时 3D 预览。
 
 ## 功能特性
 
-- **文件上传** - 拖拽或点击上传 `.obj` 三角网格文件（最大 50MB）
+- **文件上传** - 拖拽或点击上传 `.obj` / `.glb` 三角网格文件（最大 50MB）
 - **参数配置** - 目标面数、尖锐边缘保持、边界约束、自适应尺度等
 - **任务队列** - 内存级队列调度，可配置最大并发与队列长度
 - **实时推送** - WebSocket 实时推送任务状态（自动降级为 HTTP 轮询）
@@ -23,9 +26,10 @@
 | 前端 UI  | TailwindCSS v4 + DaisyUI v5 |
 | 图标     | @nuxt/icon (Solar / Fluent) |
 | 状态管理 | Pinia                       |
-| 3D 渲染  | Three.js                    |
+| 3D 渲染  | Three.js (OBJ + GLB)        |
 | 实时通信 | Nitro WebSocket (crossws)   |
 | 参数校验 | Zod v4                      |
+| GLB 解析 | @gltf-transform/core        |
 | 包管理   | Bun                         |
 
 ## 快速开始
@@ -61,45 +65,6 @@ bun run preview
 node .output/server/index.mjs
 ```
 
-## 目录结构
-
-```
-├── app/                      # 前端应用目录 (Nuxt 4 约定)
-│   ├── app.vue               # 根组件
-│   ├── assets/css/           # 样式文件
-│   ├── components/           # Vue 组件
-│   │   ├── ModelViewer.vue   #   Three.js 3D 模型查看器
-│   │   ├── UploadPanel.vue   #   文件上传面板
-│   │   ├── ParameterForm.vue #   QuadriFlow 参数配置表单
-│   │   ├── TaskStatus.vue    #   任务状态实时显示
-│   │   ├── QueueStatus.vue   #   队列状态概览
-│   │   └── ThemeToggle.vue   #   主题切换组件
-│   ├── composables/          # 组合式函数
-│   │   └── useTaskWebSocket.ts # WebSocket 客户端管理
-│   ├── layouts/              # 布局组件
-│   ├── pages/                # 页面路由
-│   └── stores/               # Pinia 状态仓库
-├── server/                   # 后端服务目录 (Nitro)
-│   ├── api/                  # REST API 路由
-│   ├── routes/               # WebSocket 路由
-│   ├── plugins/              # 服务端插件（初始化）
-│   └── utils/                # 服务端工具
-│       ├── taskQueue.ts      #   任务队列管理器
-│       ├── quadriflow.ts     #   QuadriFlow 子进程封装
-│       ├── wsManager.ts      #   WebSocket 连接管理器
-│       ├── validation.ts     #   Zod 参数校验
-│       ├── rateLimit.ts      #   IP 限速器
-│       └── objStats.ts       #   OBJ 文件统计
-├── shared/                   # 前后端共享代码
-│   └── types/task.ts         #   共享类型定义
-├── tools/                    # 外部工具
-│   └── quadriflow            #   QuadriFlow 可执行文件
-├── data/                     # 运行时数据（自动创建，已 gitignore）
-│   ├── uploads/              #   上传文件存储
-│   └── outputs/              #   处理结果存储
-└── nuxt.config.ts            # Nuxt 配置
-```
-
 ## API 文档
 
 ### 文件上传
@@ -108,8 +73,9 @@ node .output/server/index.mjs
 POST /api/upload
 Content-Type: multipart/form-data
 
-# 示例
+# 示例（支持 .obj 和 .glb 格式）
 curl -F "file=@model.obj" http://localhost:3005/api/upload
+curl -F "file=@model.glb" http://localhost:3005/api/upload
 ```
 
 **响应:**
@@ -118,7 +84,8 @@ curl -F "file=@model.obj" http://localhost:3005/api/upload
 {
   "fileId": "a1b2c3d4-...",
   "fileName": "model.obj",
-  "fileSize": 1048576
+  "fileSize": 1048576,
+  "originalFormat": "obj"
 }
 ```
 
@@ -299,6 +266,4 @@ curl http://localhost:3005/api/tasks/queue
 
 ## License
 
-MIT
-
-Check out the [deployment documentation](https://nuxt.com/docs/getting-started/deployment) for more information.
+[MIT](LICENSE) © [ShouChen](https://github.com/ShouChenICU)

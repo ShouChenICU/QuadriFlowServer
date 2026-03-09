@@ -59,7 +59,12 @@ export interface TaskInfo {
   inputStats?: FileStats
   /** 输出文件统计信息（仅完成后可用） */
   outputStats?: FileStats
+  /** 原始上传文件格式 */
+  originalFormat?: ModelFormat
 }
+
+/** 支持的模型文件格式 */
+export type ModelFormat = 'obj' | 'glb'
 
 /** 上传文件响应 */
 export interface UploadResponse {
@@ -69,6 +74,8 @@ export interface UploadResponse {
   fileName: string
   /** 文件大小（字节） */
   fileSize: number
+  /** 原始文件格式 */
+  originalFormat: ModelFormat
 }
 
 /** 提交任务请求体 */

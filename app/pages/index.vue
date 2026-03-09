@@ -15,11 +15,6 @@ const currentStep = computed((): number => {
   return 0
 })
 
-// 页面挂载时初始化 WebSocket 连接
-onMounted(() => {
-  taskStore.initWebSocket()
-})
-
 // 页面卸载时停止轮询和 WebSocket
 onBeforeUnmount(() => {
   taskStore.stopPolling()
@@ -32,7 +27,9 @@ onBeforeUnmount(() => {
     <!-- 页面标题区域 -->
     <div class="text-center">
       <h1 class="text-3xl font-bold">QuadriFlow 四边形化处理</h1>
-      <p class="text-base-content/60 mt-2">上传三角网格 OBJ 模型，一键转换为高质量四边形网格</p>
+      <p class="text-base-content/60 mt-2">
+        上传三角网格 OBJ / GLB 模型，一键转换为高质量四边形网格
+      </p>
     </div>
 
     <!-- 步骤指示器 -->
@@ -67,7 +64,11 @@ onBeforeUnmount(() => {
       <!-- 右侧 3D 预览区域 -->
       <div class="lg:col-span-2 space-y-4">
         <!-- 输入模型预览 -->
-        <ModelViewer :model-url="taskStore.inputModelUrl" title="原始模型（三角网格）" />
+        <ModelViewer
+          :model-url="taskStore.inputModelUrl"
+          :format="taskStore.inputModelFormat"
+          title="原始模型（三角网格）"
+        />
 
         <!-- 输出模型预览（仅任务完成后显示） -->
         <ModelViewer

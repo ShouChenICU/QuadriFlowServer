@@ -1,17 +1,24 @@
 /**
  * server/api/upload.post.ts
  * 文件上传接口
- * 接收 multipart/form-data 格式的 OBJ 文件，保存到 data/uploads/ 目录
- * 返回文件 ID、原始文件名和文件大小
+ * 接收 multipart/form-data 格式的 OBJ 或 GLB 文件，保存到 data/uploads/ 目录
+ * GLB 文件会自动转换为 OBJ 格式供 QuadriFlow 处理
+ * 返回文件 ID、原始文件名、文件大小和原始格式
  */
 
 import { resolve } from 'node:path'
 import { writeFile } from 'node:fs/promises'
 import { v4 as uuidv4 } from 'uuid'
-import type { UploadResponse } from '~~/shared/types/task'
+import type { UploadResponse, ModelFormat } from '~~/shared/types/task'
 
 /** 允许的最大文件大小（50MB） */
 const MAX_FILE_SIZE = 50 * 1024 * 1024
+
+/** 允许的文件扩展名及对应格式 */
+const ALLOWED_EXTENSIONS: Record<string, ModelFormat> = {
+  '.obj': 'obj',
+  '.glb': 'glb'
+}
 
 export default defineEventHandler(async (event): Promise<UploadResponse> => {
   // IP 频率限制：每分钟最多 10 次上传
@@ -45,10 +52,13 @@ export default defineEventHandler(async (event): Promise<UploadResponse> => {
 
   // 校验文件扩展名
   const fileName = fileField.filename
-  if (!fileName.toLowerCase().endsWith('.obj')) {
+  const ext = fileName.toLowerCase().slice(fileName.lastIndexOf('.'))
+  const originalFormat = ALLOWED_EXTENSIONS[ext]
+
+  if (!originalFormat) {
     throw createError({
       statusCode: 400,
-      statusMessage: '仅支持 .obj 格式的三角网格文件'
+      statusMessage: '仅支持 .obj 和 .glb 格式的三角网格文件'
     })
   }
 
@@ -68,24 +78,39 @@ export default defineEventHandler(async (event): Promise<UploadResponse> => {
     })
   }
 
-  // 生成唯一文件 ID 并保存文件
+  // 生成唯一文件 ID
   const fileId = uuidv4()
-  const savePath = resolve(`data/uploads/${fileId}.obj`)
 
   try {
-    await writeFile(savePath, fileField.data)
-    console.log(`[Upload] 文件已保存: ${fileName} -> ${fileId}.obj (${fileSize} bytes)`)
+    if (originalFormat === 'glb') {
+      // GLB 文件：保存原始 GLB + 转换为 OBJ
+      const glbPath = resolve(`data/uploads/${fileId}.glb`)
+      const objPath = resolve(`data/uploads/${fileId}.obj`)
+
+      await writeFile(glbPath, fileField.data)
+      console.log(`[Upload] GLB 文件已保存: ${fileName} -> ${fileId}.glb (${fileSize} bytes)`)
+
+      // 转换 GLB → OBJ（QuadriFlow 仅支持 OBJ 输入）
+      await convertGlbToObj(glbPath, objPath)
+      console.log(`[Upload] GLB → OBJ 转换完成: ${fileId}.obj`)
+    } else {
+      // OBJ 文件：直接保存
+      const savePath = resolve(`data/uploads/${fileId}.obj`)
+      await writeFile(savePath, fileField.data)
+      console.log(`[Upload] OBJ 文件已保存: ${fileName} -> ${fileId}.obj (${fileSize} bytes)`)
+    }
   } catch (err) {
-    console.error(`[Upload] 文件保存失败:`, err)
+    console.error(`[Upload] 文件处理失败:`, err)
     throw createError({
       statusCode: 500,
-      statusMessage: '文件保存失败，请重试'
+      statusMessage: err instanceof Error ? err.message : '文件保存失败，请重试'
     })
   }
 
   return {
     fileId,
     fileName,
-    fileSize
+    fileSize,
+    originalFormat
   }
 })

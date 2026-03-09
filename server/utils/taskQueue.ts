@@ -14,7 +14,8 @@ import type {
   TaskStatus,
   TaskInfo,
   QueueInfo,
-  FileStats
+  FileStats,
+  ModelFormat
 } from '~~/shared/types/task'
 
 /** 服务端内部任务数据结构（比 TaskInfo 多存储文件路径等内部字段） */
@@ -45,6 +46,10 @@ interface InternalTask {
   inputStats?: FileStats
   /** 输出文件统计 */
   outputStats?: FileStats
+  /** 原始上传文件格式 */
+  originalFormat: ModelFormat
+  /** 原始上传文件路径（GLB 时与 inputPath 不同） */
+  originalInputPath: string
 }
 
 /** 任务队列管理器类 */
@@ -95,12 +100,14 @@ class TaskQueue {
    * @param fileId - 已上传文件的 ID
    * @param originalFileName - 原始文件名
    * @param params - QuadriFlow 处理参数
+   * @param originalFormat - 原始文件格式
    * @returns 任务 ID 和队列位置，或 null（队列已满）
    */
   submit(
     fileId: string,
     originalFileName: string,
-    params: QuadriFlowParams
+    params: QuadriFlowParams,
+    originalFormat: ModelFormat = 'obj'
   ): { taskId: string; queuePosition: number } | null {
     // 检查队列是否已满（排队中 + 处理中 的总数不超过限制）
     if (this.queue.length >= this.maxQueueLength) {
@@ -110,6 +117,11 @@ class TaskQueue {
     const taskId = uuidv4()
     const inputPath = resolve(`data/uploads/${fileId}.obj`)
     const outputPath = resolve(`data/outputs/${taskId}.obj`)
+    // 原始文件路径（GLB 时指向 .glb，OBJ 时与 inputPath 相同）
+    const originalInputPath =
+      originalFormat === 'glb'
+        ? resolve(`data/uploads/${fileId}.glb`)
+        : inputPath
 
     // 创建内部任务对象
     const task: InternalTask = {
@@ -120,7 +132,9 @@ class TaskQueue {
       inputPath,
       outputPath,
       params,
-      createdAt: Date.now()
+      createdAt: Date.now(),
+      originalFormat,
+      originalInputPath
     }
 
     // 存入任务映射和队列
@@ -251,7 +265,8 @@ class TaskQueue {
       error: task.error,
       queuePosition,
       inputStats: task.inputStats,
-      outputStats: task.outputStats
+      outputStats: task.outputStats,
+      originalFormat: task.originalFormat
     }
   }
 
@@ -271,7 +286,30 @@ class TaskQueue {
   }
 
   /**
-   * 获取任务的输入文件路径
+   * 获取任务的原始输入文件路径（用于前端预览）
+   * GLB 上传时返回 .glb 文件，OBJ 上传时返回 .obj 文件
+   * @param taskId - 任务 ID
+   * @returns 文件路径和格式，或 null
+   */
+  getOriginalInputPath(taskId: string): { path: string; format: ModelFormat } | null {
+    const task = this.tasks.get(taskId)
+    if (!task) return null
+
+    // 优先返回原始格式文件
+    if (existsSync(task.originalInputPath)) {
+      return { path: task.originalInputPath, format: task.originalFormat }
+    }
+
+    // 回退到 OBJ（始终存在）
+    if (existsSync(task.inputPath)) {
+      return { path: task.inputPath, format: 'obj' }
+    }
+
+    return null
+  }
+
+  /**
+   * 获取任务的输入文件路径（OBJ 格式，用于 QuadriFlow 处理）
    * @param taskId - 任务 ID
    * @returns 输入文件路径，或 null（任务不存在）
    */
@@ -363,13 +401,24 @@ class TaskQueue {
       const task = this.tasks.get(id)
       if (!task) continue
 
-      // 尝试删除输入文件
+      // 尝试删除输入文件（OBJ）
       try {
         if (existsSync(task.inputPath)) {
           await unlink(task.inputPath)
         }
       } catch {
         console.warn(`[TaskQueue] 清理输入文件失败: ${task.inputPath}`)
+      }
+
+      // 尝试删除原始输入文件（GLB 上传时可能与 inputPath 不同）
+      if (task.originalInputPath !== task.inputPath) {
+        try {
+          if (existsSync(task.originalInputPath)) {
+            await unlink(task.originalInputPath)
+          }
+        } catch {
+          console.warn(`[TaskQueue] 清理原始输入文件失败: ${task.originalInputPath}`)
+        }
       }
 
       // 尝试删除输出文件
