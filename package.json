@@ -1,0 +1,32 @@
+{
+  "name": "quadri-flow-server",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "nuxt build",
+    "dev": "PORT=3005 nuxt dev --host",
+    "generate": "nuxt generate",
+    "preview": "nuxt preview",
+    "postinstall": "nuxt prepare"
+  },
+  "dependencies": {
+    "@nuxt/icon": "^2.2.1",
+    "@pinia/nuxt": "^0.11.3",
+    "@tailwindcss/vite": "^4.2.1",
+    "daisyui": "^5.5.19",
+    "nuxt": "^4.3.1",
+    "pinia": "^3.0.4",
+    "three": "^0.183.2",
+    "uuid": "^13.0.0",
+    "vue": "^3.5.29",
+    "vue-router": "^4.6.4",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@types/node": "^25.3.5",
+    "@types/three": "^0.183.1",
+    "@types/uuid": "^11.0.0",
+    "typescript": "^5.9.3",
+    "vue-tsc": "^3.2.5"
+  }
+}
